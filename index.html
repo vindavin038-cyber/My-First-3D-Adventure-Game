@@ -1,0 +1,309 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Jungle Adventure 3D</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#071b12;font-family:Arial;color:white}
+#hud{position:absolute;top:15px;left:0;width:100%;text-align:center;z-index:2;pointer-events:none}
+#hud h2{margin:0 0 8px;color:#aaff80;text-shadow:2px 2px 4px #000}
+#score{font-size:22px;font-weight:bold;text-shadow:2px 2px 4px #000}
+#controls{position:absolute;bottom:25px;left:0;width:100%;display:flex;justify-content:center;gap:18px;z-index:3}
+button{border:0;border-radius:16px;background:#20a45b;color:white;font-size:23px;font-weight:bold;padding:17px 27px;box-shadow:0 5px 0 #126337}
+button:active{transform:translateY(4px);box-shadow:none}
+#message{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:#0009;z-index:4;text-align:center;padding:20px}
+#message h1{color:#b5ff72;font-size:34px}
+#message p{font-size:17px}
+#message button{font-size:19px}
+#hint{position:absolute;top:85px;width:100%;text-align:center;color:white;font-size:13px;text-shadow:1px 1px 3px black;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="hud">
+<h2>🌴 JUNGLE ADVENTURE 3D 🌴</h2>
+<div id="score">Score: 0</div>
+</div>
+<div id="hint">← → Move &nbsp; | &nbsp; ↑ Jump</div>
+<div id="controls">
+<button id="left">◀</button>
+<button id="jump">⬆ JUMP</button>
+<button id="right">▶</button>
+</div>
+<div id="message">
+<h1>🌴 Jungle Adventure</h1>
+<p>Run through the jungle!<br>Jump over rocks and avoid obstacles.</p>
+<button id="start">START GAME</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb,25,95);
+
+const camera = new THREE.PerspectiveCamera(
+65, window.innerWidth/window.innerHeight,0.1,150
+);
+camera.position.set(0,5,9);
+camera.lookAt(0,1,0);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(window.innerWidth,window.innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x42633b,2));
+const sun = new THREE.DirectionalLight(0xffffff,2);
+sun.position.set(-5,12,8);
+sun.castShadow=true;
+scene.add(sun);
+
+// Ground
+const ground = new THREE.Mesh(
+new THREE.PlaneGeometry(15,200),
+new THREE.MeshStandardMaterial({color:0x28743b})
+);
+ground.rotation.x=-Math.PI/2;
+ground.position.z=-35;
+ground.receiveShadow=true;
+scene.add(ground);
+
+// Road
+const road = new THREE.Mesh(
+new THREE.PlaneGeometry(8,200),
+new THREE.MeshStandardMaterial({color:0x555b58})
+);
+road.rotation.x=-Math.PI/2;
+road.position.set(0,0.02,-35);
+scene.add(road);
+
+// Road lines
+for(let z=-125;z<20;z+=8){
+const line = new THREE.Mesh(
+new THREE.BoxGeometry(0.12,0.03,3),
+new THREE.MeshStandardMaterial({color:0xffffff})
+);
+line.position.set(0,0.05,z);
+scene.add(line);
+}
+
+// Jungle trees
+function makeTree(x,z){
+const tree=new THREE.Group();
+const trunk=new THREE.Mesh(
+new THREE.CylinderGeometry(.18,.3,2,7),
+new THREE.MeshStandardMaterial({color:0x79502a})
+);
+trunk.position.y=1;
+tree.add(trunk);
+
+const leaves=new THREE.Mesh(
+new THREE.ConeGeometry(1.25,3.2,7),
+new THREE.MeshStandardMaterial({color:0x126b32})
+);
+leaves.position.y=3;
+tree.add(leaves);
+
+const leaves2=new THREE.Mesh(
+new THREE.ConeGeometry(.9,2.5,7),
+new THREE.MeshStandardMaterial({color:0x228b45})
+);
+leaves2.position.y=4;
+tree.add(leaves2);
+
+tree.position.set(x,0,z);
+scene.add(tree);
+}
+for(let z=-120;z<20;z+=7){
+makeTree(-6-Math.random()*3,z);
+makeTree(6+Math.random()*3,z-3);
+}
+
+// Player
+const player=new THREE.Group();
+const skin=new THREE.MeshStandardMaterial({color:0xffc28b});
+const shirt=new THREE.MeshStandardMaterial({color:0x1685e5});
+const pants=new THREE.MeshStandardMaterial({color:0x243b75});
+
+const body=new THREE.Mesh(
+new THREE.BoxGeometry(.65,.85,.4),shirt
+);
+body.position.y=1.05;
+player.add(body);
+
+const head=new THREE.Mesh(
+new THREE.SphereGeometry(.29,16,12),skin
+);
+head.position.y=1.7;
+player.add(head);
+
+const leg1=new THREE.Mesh(new THREE.BoxGeometry(.23,.65,.25),pants);
+leg1.position.set(-.19,.35,0);
+player.add(leg1);
+
+const leg2=leg1.clone();
+leg2.position.x=.19;
+player.add(leg2);
+
+const arm1=new THREE.Mesh(new THREE.BoxGeometry(.2,.65,.22),skin);
+arm1.position.set(-.43,1.05,0);
+player.add(arm1);
+
+const arm2=arm1.clone();
+arm2.position.x=.43;
+player.add(arm2);
+
+player.position.set(0,0,2);
+scene.add(player);
+
+// Obstacles
+let obstacles=[];
+const lanes=[-2.4,0,2.4];
+
+function spawnObstacle(){
+const lane=lanes[Math.floor(Math.random()*3)];
+const rock=new THREE.Mesh(
+new THREE.DodecahedronGeometry(.8,0),
+new THREE.MeshStandardMaterial({color:0x777777,roughness:1})
+);
+rock.position.set(lane,.75,-55);
+rock.scale.set(1,1.1,1);
+rock.castShadow=true;
+scene.add(rock);
+obstacles.push(rock);
+}
+
+// Game state
+let running=false;
+let score=0;
+let speed=19;
+let laneIndex=1;
+let jumpVelocity=0;
+let spawnTimer=0;
+let lastTime=0;
+
+const scoreText=document.getElementById("score");
+const message=document.getElementById("message");
+
+function moveLeft(){
+if(running) laneIndex=Math.max(0,laneIndex-1);
+}
+function moveRight(){
+if(running) laneIndex=Math.min(2,laneIndex+1);
+}
+function jump(){
+if(running && player.position.y<0.05){
+jumpVelocity=10;
+}
+}
+
+document.getElementById("left").addEventListener("click",moveLeft);
+document.getElementById("right").addEventListener("click",moveRight);
+document.getElementById("jump").addEventListener("click",jump);
+
+document.addEventListener("keydown",e=>{
+if(e.key==="ArrowLeft" || e.key==="a")moveLeft();
+if(e.key==="ArrowRight" || e.key==="d")moveRight();
+if(e.key==="ArrowUp" || e.key===" ")jump();
+});
+
+function gameOver(){
+running=false;
+message.style.display="flex";
+message.innerHTML=`
+<h1>🏆 GAME OVER</h1>
+<p>Your score: ${Math.floor(score)}</p>
+<button onclick="startGame()">PLAY AGAIN</button>
+`;
+}
+
+function startGame(){
+obstacles.forEach(o=>scene.remove(o));
+obstacles=[];
+score=0;
+speed=19;
+laneIndex=1;
+jumpVelocity=0;
+spawnTimer=0;
+player.position.set(0,0,2);
+scoreText.textContent="Score: 0";
+message.style.display="none";
+running=true;
+}
+
+document.getElementById("start").addEventListener("click",startGame);
+
+function animate(time){
+requestAnimationFrame(animate);
+const dt=Math.min((time-lastTime)/1000||0,0.04);
+lastTime=time;
+
+if(running){
+score+=dt*10;
+speed=Math.min(19+score/120,32);
+scoreText.textContent="Score: "+Math.floor(score);
+
+// Move player
+const targetX=lanes[laneIndex];
+player.position.x+=(targetX-player.position.x)*Math.min(12*dt,1);
+
+// Jump physics
+player.position.y+=jumpVelocity*dt;
+jumpVelocity-=25*dt;
+if(player.position.y<0){
+player.position.y=0;
+jumpVelocity=0;
+}
+
+// Running animation
+const swing=Math.sin(time*.015)*.25;
+leg1.rotation.x=swing;
+leg2.rotation.x=-swing;
+arm1.rotation.x=-swing;
+arm2.rotation.x=swing;
+
+// Spawn obstacles
+spawnTimer+=dt;
+if(spawnTimer>1.25){
+spawnObstacle();
+spawnTimer=0;
+}
+
+// Move obstacles and check collision
+for(let i=obstacles.length-1;i>=0;i--){
+const rock=obstacles[i];
+rock.position.z+=speed*dt;
+rock.rotation.x+=dt;
+rock.rotation.y+=dt;
+
+if(Math.abs(rock.position.z-player.position.z)<1.15 &&
+Math.abs(rock.position.x-player.position.x)<1.25 &&
+player.position.y<1.05){
+gameOver();
+}
+
+if(rock.position.z>12){
+scene.remove(rock);
+obstacles.splice(i,1);
+}
+}
+}
+
+camera.position.x+=(player.position.x*.25-camera.position.x)*3*dt;
+camera.lookAt(player.position.x*.2,1,0);
+renderer.render(scene,camera);
+}
+animate(0);
+
+window.addEventListener("resize",()=>{
+camera.aspect=window.innerWidth/window.innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(window.innerWidth,window.innerHeight);
+});
+</script>
+</body>
+</html>
